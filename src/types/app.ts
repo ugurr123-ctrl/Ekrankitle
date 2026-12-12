@@ -44,6 +44,7 @@ export interface LockedApp {
   brandColor: string;
   shortCode: string;
   dailySpentMin: number;
+  dailySpentSeconds?: number;
   notificationsBlocked: number;
 }
 
@@ -92,7 +93,11 @@ export interface AppState {
   outfitId: OutfitId;
   balanceSeconds: number;
   unlockedUntil: number | null;
+  unlockStartedAt?: number | null;
+  usageDate?: string;
+  spentTodaySeconds?: number;
   activeUnlockedAppId: string | null;
+  lastEarnDate?: string;
   streakDays: number;
   bestStreakDays: number;
   tasks: FocusTask[];

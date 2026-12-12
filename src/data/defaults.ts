@@ -1,3 +1,4 @@
+import { dateKey, settleBreak } from './vault';
 import {
   AppState,
   CharacterId,
@@ -327,7 +328,7 @@ export function calculateYearsLost(ageRangeId: string, dailyHours: number): numb
 }
 
 export function calculateMonthlySavedHours(currentDailyHours: number, dailyLimitMin: number): number {
-  const savedPerDay = Math.max(0.5, currentDailyHours - dailyLimitMin / 60);
+  const savedPerDay = Math.max(0, currentDailyHours - dailyLimitMin / 60);
   return Math.round(savedPerDay * 30);
 }
 
@@ -377,30 +378,16 @@ export function createInitialState(): AppState {
     outfitId: 'none',
     balanceSeconds: 900, // 15 dk başlangıç pili
     unlockedUntil: null,
+    unlockStartedAt: null,
+    usageDate: dateKey(new Date()),
+    spentTodaySeconds: 0,
     activeUnlockedAppId: null,
-    streakDays: 13,
-    bestStreakDays: 13,
-    tasks: INITIAL_TASKS,
-    lockedApps: INITIAL_APPS,
-    weeklyStats: INITIAL_WEEKLY_STATS,
-    logs: [
-      {
-        id: 'log-init-1',
-        type: 'earn',
-        label: 'Kitap oku',
-        minutes: 15,
-        timestamp: 'Bugün · 09:20',
-        dayIndex: new Date().getDay(),
-      },
-      {
-        id: 'log-init-2',
-        type: 'spend',
-        label: 'Instagram erişimi',
-        minutes: 10,
-        timestamp: 'Bugün · 12:05',
-        dayIndex: new Date().getDay(),
-      },
-    ],
+    streakDays: 0,
+    bestStreakDays: 0,
+    tasks: INITIAL_TASKS.map(t=>({...t,completedToday:false})),
+    lockedApps: INITIAL_APPS.map(a=>({...a,dailySpentMin:0,notificationsBlocked:0})),
+    weeklyStats: INITIAL_WEEKLY_STATS.map(d=>({...d,earnedMin:0,spentMin:0,streakMet:false})),
+    logs: [],
     rules: {
       earnRatio: 'balanced',
       nightLockEnabled: true,
@@ -417,22 +404,34 @@ export function loadPersistedState(): AppState {
     if (!raw) return createInitialState();
     const parsed = JSON.parse(raw) as Partial<AppState>;
     const base = createInitialState();
-    return {
+    const restored: AppState = {
       ...base,
       ...parsed,
       profile: { ...base.profile, ...(parsed.profile ?? {}) },
       rules: { ...base.rules, ...(parsed.rules ?? {}) },
       tasks: Array.isArray(parsed.tasks) && parsed.tasks.length > 0 ? parsed.tasks : base.tasks,
       lockedApps:
-        Array.isArray(parsed.lockedApps) && parsed.lockedApps.length > 0
+        Array.isArray(parsed.lockedApps)
           ? parsed.lockedApps
           : base.lockedApps,
       weeklyStats:
         Array.isArray(parsed.weeklyStats) && parsed.weeklyStats.length === 7
           ? parsed.weeklyStats
           : base.weeklyStats,
-      logs: Array.isArray(parsed.logs) ? parsed.logs : base.logs,
+      logs: Array.isArray(parsed.logs) ? parsed.logs.filter(l=>!l.id.startsWith('log-init-')) : base.logs,
     };
+    const oldSeed = !parsed.usageDate && (parsed.streakDays===13 || parsed.bestStreakDays===13);
+    if(oldSeed){
+      restored.streakDays=0;restored.bestStreakDays=0;
+      restored.weeklyStats=restored.weeklyStats.map((d,i)=>{
+        const earnedMin=Math.max(0,d.earnedMin-INITIAL_WEEKLY_STATS[i].earnedMin);
+        const spentMin=Math.max(0,d.spentMin-INITIAL_WEEKLY_STATS[i].spentMin);
+        return {...d,earnedMin,spentMin,streakMet:earnedMin>0};
+      });
+      restored.lockedApps=restored.lockedApps.map(a=>({...a,dailySpentMin:0,notificationsBlocked:0}));
+      restored.tasks=restored.tasks.map(t=>({...t,completedToday:false}));
+    }
+    return settleBreak(restored,Date.now());
   } catch {
     return createInitialState();
   }

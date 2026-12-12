@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Flame, Lock, Zap } from 'lucide-react';
 import {
   AppState,
@@ -20,6 +20,7 @@ import {
   getCharacterName,
   loadPersistedState,
 } from './data/defaults';
+import { beginBreak, breakOptions, dateKey, settleBreak } from './data/vault';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { VaultDashboard } from './components/VaultDashboard';
 import { TasksLibrary } from './components/TasksLibrary';
@@ -34,6 +35,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('vault');
   const [activeFocusTask, setActiveFocusTask] = useState<FocusTask | null>(null);
   const [shieldApp, setShieldApp] = useState<LockedApp | null>(null);
+  const [now, setNow] = useState(Date.now);
+  const credited = useRef(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,39 +53,19 @@ export default function App() {
     }
   }, [state]);
 
-  const isUnlocked =
-    state.unlockedUntil !== null &&
-    state.unlockedUntil > Date.now() &&
-    state.balanceSeconds > 0;
-
+  const isUnlocked = state.unlockedUntil !== null && state.unlockedUntil > now;
   useEffect(() => {
-    if (state.unlockedUntil !== null && (state.unlockedUntil <= Date.now() || state.balanceSeconds <= 0)) {
-      setState((prev) => ({
-        ...prev,
-        unlockedUntil: null,
-        activeUnlockedAppId: null,
-      }));
-      return;
-    }
-    if (!isUnlocked) return;
-    const timer = window.setInterval(() => {
-      setState((prev) => {
-        if (prev.unlockedUntil === null) return prev;
-        const nextBalance = Math.max(0, prev.balanceSeconds - 1);
-        const expired = nextBalance <= 0 || Date.now() >= prev.unlockedUntil;
-        if (expired) {
-          return {
-            ...prev,
-            balanceSeconds: nextBalance,
-            unlockedUntil: null,
-            activeUnlockedAppId: null,
-          };
-        }
-        return { ...prev, balanceSeconds: nextBalance };
-      });
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [isUnlocked, state.unlockedUntil, state.balanceSeconds]);
+    const sync = () => {
+      const stamp=Date.now();
+      setNow(stamp);
+      setState(prev=>settleBreak(prev,stamp));
+    };
+    const id=window.setInterval(sync,state.unlockedUntil===null?30000:1000);
+    window.addEventListener('focus',sync);
+    document.addEventListener('visibilitychange',sync);
+    sync();
+    return ()=>{window.clearInterval(id);window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',sync);};
+  },[state.unlockedUntil]);
 
   const activeUnlockedApp = useMemo(() => {
     if (!state.activeUnlockedAppId) return null;
@@ -102,6 +85,11 @@ export default function App() {
       characterId,
       worldId,
       outfitId,
+      tasks: prev.tasks.map(t=>{
+        const preferred = profile.goals[0]==='focus'?'ders':profile.goals[0]==='calm'?'zihin':'okuma';
+        const starter = prev.tasks.find(x=>x.category===preferred);
+        return starter?.id===t.id ? {...t,inTodayPlan:true} : t;
+      }),
       lockedApps: prev.lockedApps.map((app) => ({
         ...app,
         locked: selectedAppIds.includes(app.id),
@@ -121,15 +109,31 @@ export default function App() {
     }));
   };
 
+  const startTask = (task: FocusTask) => {
+    if(task.completedToday){setToastMessage('Bu görev bugün tamamlandı. Başka bir görev seç.');return;}
+    credited.current=false;
+    setActiveFocusTask(task);
+  };
   const handleCompleteTask = (task: FocusTask, earnedMinutes: number) => {
-    const todayIdx = new Date().getDay();
+    if(credited.current || !Number.isInteger(earnedMinutes) || earnedMinutes<1)return;
+    credited.current=true;
+    const date=new Date();
+    const todayIdx=date.getDay();
     const nowTime = new Date().toLocaleTimeString('tr-TR', {
       hour: '2-digit',
       minute: '2-digit',
     });
 
-    setState((prev) => ({
+    setState((previous) => {
+      const prev=settleBreak(previous,date.getTime());
+      const actual=prev.tasks.find(t=>t.id===task.id);
+      if(!actual||actual.completedToday)return prev;
+      const day=dateKey(date);
+      const yesterday=new Date(date);yesterday.setDate(yesterday.getDate()-1);
+      const streak=prev.lastEarnDate===day?prev.streakDays:prev.lastEarnDate===dateKey(yesterday)?prev.streakDays+1:1;
+      return {
       ...prev,
+      lastEarnDate:day, streakDays:streak, bestStreakDays:Math.max(streak,prev.bestStreakDays),
       balanceSeconds: prev.balanceSeconds + earnedMinutes * 60,
       tasks: prev.tasks.map((t) => (t.id === task.id ? { ...t, completedToday: true } : t)),
       weeklyStats: prev.weeklyStats.map((day, idx) =>
@@ -148,50 +152,23 @@ export default function App() {
         },
         ...prev.logs,
       ].slice(0, 40),
-    }));
+    };});
     setToastMessage(`+${earnedMinutes} dk piline eklendi!`);
   };
 
   const handleUnlockForMinutes = (app: LockedApp, minutes: number) => {
-    const todayIdx = new Date().getDay();
-    const nowTime = new Date().toLocaleTimeString('tr-TR', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    setState((prev) => ({
-      ...prev,
-      unlockedUntil: Date.now() + minutes * 60 * 1000,
-      activeUnlockedAppId: app.id,
-      lockedApps: prev.lockedApps.map((item) =>
-        item.id === app.id ? { ...item, dailySpentMin: item.dailySpentMin + minutes } : item
-      ),
-      weeklyStats: prev.weeklyStats.map((day, idx) =>
-        idx === todayIdx ? { ...day, spentMin: day.spentMin + minutes } : day
-      ),
-      logs: [
-        {
-          id: `log-spend-${Date.now()}`,
-          type: 'spend' as const,
-          label: `${app.name} erişimi`,
-          minutes,
-          timestamp: `Bugün · ${nowTime}`,
-          dayIndex: todayIdx,
-        },
-        ...prev.logs,
-      ].slice(0, 40),
-    }));
-    setToastMessage(`${app.name} ${minutes} dakikalığına açıldı.`);
+    const stamp=Date.now();
+    const options=breakOptions(settleBreak(state,stamp),stamp,app.id);
+    if(minutes>options.maxMinutes){setToastMessage(options.message??'Bu süre artık uygun değil.');return;}
+    setNow(stamp);
+    setState(prev=>beginBreak(prev,stamp,app.id,minutes));
+    setToastMessage(`${app.name} için ${minutes} dk mola başladı.`);
   };
-
   const handleLockAllNow = () => {
-    setState((prev) => ({
-      ...prev,
-      unlockedUntil: null,
-      activeUnlockedAppId: null,
-    }));
-    setToastMessage('Uygulamalar kilitlendi. Kalan pilin güvende!');
+    setState(prev=>settleBreak(prev,Date.now(),true));
+    setToastMessage('Mola bitti. Kullanmadığın süre piline döndü.');
   };
+  const shieldOptions = shieldApp ? breakOptions(settleBreak(state,now),now,shieldApp.id) : {maxMinutes:0,message:null};
 
   const handleAddQuickTask = (title: string, durationMin: number, category: TaskCategory) => {
     const nextTask: FocusTask = {
@@ -256,6 +233,7 @@ export default function App() {
     setToastMessage(`${name} kilit listesine eklendi.`);
   };
 
+  const openShield = (app: LockedApp) => { setNow(Date.now()); setShieldApp(app); };
   const companionName = getCharacterName(state.characterId);
 
   if (!state.profile.onboardingCompleted) {
@@ -331,14 +309,16 @@ export default function App() {
         </div>
       </header>
 
+      <p className="bg-violet-50 px-4 py-2 text-center text-xs font-semibold text-violet-900">Web önizlemesi · Telefonundaki diğer uygulamaları kilitlemez.</p>
+
       {/* Active Live Unlock Banner */}
       {isUnlocked && (
         <div className="bg-[#1C2634] text-white px-4 py-2.5">
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-4 text-xs sm:text-sm">
             <span className="font-semibold truncate">
-              {activeUnlockedApp?.name || 'Uygulama'} açık · Kalan pil:{' '}
+              {activeUnlockedApp?.name || 'Uygulama'} · Kalan mola:{' '}
               <strong className="font-mono text-[#4ADE80] tabular-nums">
-                {formatDurationClock(state.balanceSeconds)}
+                {formatDurationClock(Math.max(0,Math.ceil(((state.unlockedUntil??now)-now)/1000)))}
               </strong>
             </span>
             <button
@@ -359,8 +339,8 @@ export default function App() {
             state={state}
             isUnlocked={isUnlocked}
             activeApp={activeUnlockedApp}
-            onStartTask={(task) => setActiveFocusTask(task)}
-            onOpenAppShield={(app) => setShieldApp(app)}
+            onStartTask={startTask}
+            onOpenAppShield={openShield}
             onLockAllNow={handleLockAllNow}
             onGoToTasks={() => setActiveTab('tasks')}
             onGoToRules={() => setActiveTab('rules')}
@@ -373,7 +353,7 @@ export default function App() {
             tasks={state.tasks}
             balanceSeconds={state.balanceSeconds}
             earnRatio={state.rules.earnRatio}
-            onStartTask={(task) => setActiveFocusTask(task)}
+            onStartTask={startTask}
             onToggleFavorite={(id) =>
               setState((prev) => ({
                 ...prev,
@@ -411,27 +391,26 @@ export default function App() {
                 const toggled = nextApps.find((a) => a.id === appId);
                 const shouldClearActive =
                   toggled && !toggled.locked && prev.activeUnlockedAppId === appId;
-                return {
-                  ...prev,
-                  lockedApps: nextApps,
-                  unlockedUntil: shouldClearActive ? null : prev.unlockedUntil,
-                  activeUnlockedAppId: shouldClearActive ? null : prev.activeUnlockedAppId,
-                };
+                const next={...prev,lockedApps:nextApps};
+                return shouldClearActive?settleBreak(next,Date.now(),true):next;
               })
             }
             onAddCustomApp={handleAddCustomApp}
-            onTestAppShield={(app) => setShieldApp(app)}
+            onTestAppShield={openShield}
             onUpdateDailyLimit={(limitMin) =>
-              setState((prev) => ({
-                ...prev,
-                profile: { ...prev.profile, dailyLimitMin: limitMin },
-              }))
+              setState((prev) => {
+                if(prev.rules.strictMode)return prev;
+                const updated={...prev,profile:{...prev.profile,dailyLimitMin:limitMin}};
+                if((prev.unlockedUntil??0)>Date.now()&&limitMin<prev.profile.dailyLimitMin)return settleBreak(updated,Date.now(),true);
+                return updated;
+              })
             }
             onUpdateRules={(patch: Partial<VaultRules>) =>
-              setState((prev) => ({
-                ...prev,
-                rules: { ...prev.rules, ...patch },
-              }))
+              setState((prev) => {
+                const updated={...prev,rules:{...prev.rules,...patch}};
+                const windowChanged=patch.nightLockEnabled!==undefined||patch.nightLockStart!==undefined||patch.nightLockEnd!==undefined;
+                return windowChanged?settleBreak(updated,Date.now(),true):updated;
+              })
             }
             onChangeCharacter={(characterId) => setState((prev) => ({ ...prev, characterId }))}
             onChangeWorld={(worldId) => setState((prev) => ({ ...prev, worldId }))}
@@ -518,6 +497,9 @@ export default function App() {
         characterId={state.characterId}
         outfitId={state.outfitId}
         balanceSeconds={state.balanceSeconds}
+        maxMinutes={shieldOptions.maxMinutes}
+        blockedReason={shieldOptions.message}
+        remainingSeconds={Math.max(0,Math.ceil(((state.unlockedUntil??now)-now)/1000))}
         isCurrentlyUnlocked={Boolean(
           isUnlocked && shieldApp && activeUnlockedApp?.id === shieldApp.id
         )}

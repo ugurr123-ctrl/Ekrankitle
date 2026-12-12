@@ -9,6 +9,9 @@ interface AppLockShieldModalProps {
   characterId: CharacterId;
   outfitId: OutfitId;
   balanceSeconds: number;
+  maxMinutes: number;
+  blockedReason: string | null;
+  remainingSeconds: number;
   isCurrentlyUnlocked: boolean;
   onClose: () => void;
   onUnlockForMinutes: (app: LockedApp, minutes: number) => void;
@@ -21,6 +24,9 @@ export function AppLockShieldModal({
   characterId,
   outfitId,
   balanceSeconds,
+  maxMinutes,
+  blockedReason,
+  remainingSeconds,
   isCurrentlyUnlocked,
   onClose,
   onUnlockForMinutes,
@@ -38,8 +44,8 @@ export function AppLockShieldModal({
 
   if (!app) return null;
 
-  const availableMin = Math.floor(balanceSeconds / 60);
-  const hasBalance = balanceSeconds >= 60;
+  const availableMin = maxMinutes;
+  const hasBalance = availableMin >= 1;
 
   return (
     <div
@@ -88,11 +94,11 @@ export function AppLockShieldModal({
         {isCurrentlyUnlocked ? (
           <div className="space-y-5">
             <div className="space-y-1">
-              <h3 className="font-display text-2xl font-extrabold">{app.name} şu an açık</h3>
+              <h3 className="font-display text-2xl font-extrabold">{app.name} molası sürüyor</h3>
               <p className="text-sm text-white/65">
-                Kalan pil süren:{' '}
+                Kalan mola süren:{' '}
                 <span className="font-mono font-bold text-[#4ADE80]">
-                  {formatDurationClock(balanceSeconds)}
+                  {formatDurationClock(remainingSeconds)}
                 </span>
               </p>
             </div>
@@ -111,9 +117,9 @@ export function AppLockShieldModal({
         ) : !hasBalance ? (
           <div className="space-y-5">
             <div className="space-y-1.5">
-              <h3 className="font-display text-2xl font-extrabold">Pilin boş</h3>
+              <h3 className="font-display text-2xl font-extrabold">Şu anda mola açılamıyor</h3>
               <p className="text-sm text-white/60 leading-relaxed">
-                Bir görev yap, pilini doldur, sonra {app.name} uygulamasını aç.
+                {blockedReason ?? 'Mola başlatılamıyor.'}
               </p>
             </div>
 
@@ -152,7 +158,7 @@ export function AppLockShieldModal({
             </div>
 
             <div className="grid grid-cols-3 gap-2.5">
-              {[5, 10, 15].map((mins) => {
+              {[...new Set([1, 5, 10, 15, Math.min(15, availableMin)])].sort((a,b)=>a-b).map((mins) => {
                 const disabled = availableMin < mins;
                 return (
                   <button

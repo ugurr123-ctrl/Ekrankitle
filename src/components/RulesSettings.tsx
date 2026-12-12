@@ -131,7 +131,7 @@ export function RulesSettings({
                     ) : (
                       <Unlock className="w-3.5 h-3.5 shrink-0" />
                     )}
-                    {app.locked ? 'Kilitli' : 'Açık'}
+                    {app.locked ? 'Planda' : 'Plan dışında'}
                   </button>
                 </div>
               </div>
@@ -260,7 +260,7 @@ export function RulesSettings({
 
             <div className="space-y-2">
               <div className="flex justify-between gap-2 text-sm font-bold">
-                <span className="text-slate-600">Günlük kaydırma limiti</span>
+                <span className="text-slate-600">Günlük mola sınırı</span>
                 <span className="text-[#22B84A] tabular-nums whitespace-nowrap shrink-0">
                   {formatCompactMinutes(state.profile.dailyLimitMin)}
                 </span>
@@ -401,7 +401,7 @@ export function RulesSettings({
               className="w-full h-11 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-600 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-              Kurulumu ve imzayı tekrar yap
+              Kurulumu yeniden aç
             </button>
           </section>
         </div>

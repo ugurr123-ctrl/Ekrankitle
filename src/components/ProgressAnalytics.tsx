@@ -77,7 +77,7 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
             </div>
 
             <p className="text-xs font-semibold text-slate-400 text-center">
-              Uygulamaların kilitli kaldığı her gün sayılır.
+              Bir odak görevi kaydettiğin ardışık günler sayılır.
             </p>
           </section>
 
@@ -120,7 +120,7 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#F45D86]" />
-                Açık kaldı
+                Mola kullanımı
               </span>
             </div>
           </div>
@@ -136,15 +136,15 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
               <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#F45D86] tabular-nums leading-none">
                 {totalSpentWeek}
               </p>
-              <span className="text-xs font-semibold text-slate-400">dk açık</span>
+              <span className="text-xs font-semibold text-slate-400">dk mola</span>
             </div>
           </div>
 
           {/* Rounded Bar Columns */}
           <div className="h-56 grid grid-cols-7 gap-1 sm:gap-2.5 items-end pt-4 border-t border-slate-100">
             {state.weeklyStats.map((day, idx) => {
-              const earnedH = Math.max(10, Math.round((day.earnedMin / maxVal) * 100));
-              const spentH = Math.max(10, Math.round((day.spentMin / maxVal) * 100));
+              const earnedH = day.earnedMin>0?Math.max(10, Math.round((day.earnedMin / maxVal) * 100)):0;
+              const spentH = day.spentMin>0?Math.max(10, Math.round((day.spentMin / maxVal) * 100)):0;
               const active = idx === selectedIdx;
               return (
                 <button
@@ -181,7 +181,7 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
             <span className="text-slate-500">{selectedDay.label} özeti</span>
             <div className="flex items-center gap-3 sm:gap-4 tabular-nums">
               <span className="text-[#16C653]">+{selectedDay.earnedMin} dk şarj</span>
-              <span className="text-[#F45D86]">{selectedDay.spentMin} dk açık</span>
+              <span className="text-[#F45D86]">{selectedDay.spentMin} dk mola</span>
             </div>
           </div>
         </section>

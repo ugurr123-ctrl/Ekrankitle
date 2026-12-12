@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { FastForward, Pause, Play, Plus, RotateCcw, X, Zap } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Pause, Play, Plus, RotateCcw, X, Zap } from 'lucide-react';
 import { CharacterId, EarnRatio, FocusTask, OutfitId } from '../types/app';
 import { formatDurationClock, getEarnMultiplier } from '../data/defaults';
 import { MascotCompanion } from './MascotCompanion';
@@ -30,7 +30,8 @@ export function FocusSessionModal({
   const [currentReps, setCurrentReps] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
-  const [fastPreview, setFastPreview] = useState(false);
+  const startedAt = useRef<number | null>(null);
+  const elapsedRef = useRef(0);
   const [completedMinutes, setCompletedMinutes] = useState<number | null>(null);
 
   useEffect(() => {
@@ -39,8 +40,8 @@ export function FocusSessionModal({
     setTargetReps(task.defaultReps || 15);
     setCurrentReps(0);
     setElapsedSeconds(0);
+    elapsedRef.current=0; startedAt.current=null;
     setIsRunning(false);
-    setFastPreview(false);
     setCompletedMinutes(null);
   }, [task]);
 
@@ -59,22 +60,31 @@ export function FocusSessionModal({
 
   useEffect(() => {
     if (!task || task.mode !== 'timer' || !isRunning || completedMinutes !== null) return;
-    const stepSeconds = fastPreview ? 30 : 1;
-    const interval = window.setInterval(() => {
-      setElapsedSeconds((prev) => {
-        const next = prev + stepSeconds;
-        if (next >= totalTargetSeconds) {
-          setIsRunning(false);
-          const earned = Math.max(1, Math.round(targetMin * multiplier));
-          setCompletedMinutes(earned);
-          return totalTargetSeconds;
-        }
-        return next;
-      });
-    }, fastPreview ? 220 : 1000);
+    const tick = () => {
+      if(startedAt.current===null)return;
+      const next=Math.min(totalTargetSeconds,Math.max(elapsedRef.current,Math.floor((Date.now()-startedAt.current)/1000)));
+      if(next!==elapsedRef.current){ elapsedRef.current=next;setElapsedSeconds(next); }
+      if(next===totalTargetSeconds){
+        startedAt.current=null;setIsRunning(false);
+        setCompletedMinutes(Math.max(1,Math.floor(targetMin*multiplier)));
+      }
+    };
+    const interval=window.setInterval(tick,250);
+    document.addEventListener('visibilitychange',tick);
+    return ()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',tick)};
+  }, [task,isRunning,totalTargetSeconds,targetMin,multiplier,completedMinutes]);
 
-    return () => window.clearInterval(interval);
-  }, [task, isRunning, fastPreview, totalTargetSeconds, targetMin, multiplier, completedMinutes]);
+  function toggleTimer(){
+    if(startedAt.current!==null){
+      const exact=Math.floor((Date.now()-startedAt.current)/1000);
+      elapsedRef.current=Math.min(totalTargetSeconds,Math.max(elapsedRef.current,exact));
+      setElapsedSeconds(elapsedRef.current);
+      if(elapsedRef.current===totalTargetSeconds)setCompletedMinutes(Math.max(1,Math.floor(targetMin*multiplier)));
+      startedAt.current=null;setIsRunning(false);
+    }else{
+      startedAt.current=Date.now()-elapsedRef.current*1000;setIsRunning(true);
+    }
+  }
 
   if (!task) return null;
 
@@ -100,9 +110,10 @@ export function FocusSessionModal({
       if (currentReps <= 0) return;
       setCompletedMinutes(Math.max(1, Math.round(currentReps * multiplier)));
     } else {
-      const doneMin = Math.max(1, Math.round(elapsedSeconds / 60));
-      setIsRunning(false);
-      setCompletedMinutes(Math.max(1, Math.round(doneMin * multiplier)));
+      if (elapsedSeconds < 60) return;
+      const doneMin = Math.floor(elapsedSeconds / 60);
+      startedAt.current=null; setIsRunning(false);
+      setCompletedMinutes(Math.max(1, Math.floor(doneMin * multiplier)));
     }
   };
 
@@ -294,7 +305,7 @@ export function FocusSessionModal({
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() => setIsRunning((r) => !r)}
+                      onClick={toggleTimer}
                       className="flex-1 h-14 rounded-2xl btn-tactile-green text-white font-display font-extrabold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {isRunning ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 fill-white" />}
@@ -307,6 +318,7 @@ export function FocusSessionModal({
                         onClick={() => {
                           setIsRunning(false);
                           setElapsedSeconds(0);
+                          elapsedRef.current=0; startedAt.current=null;
                         }}
                         aria-label="Sıfırla"
                         className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200 cursor-pointer"
@@ -317,20 +329,7 @@ export function FocusSessionModal({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setFastPreview((f) => !f)}
-                      className={`h-9 px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                        fastPreview
-                          ? 'bg-emerald-100 text-[#18963A]'
-                          : 'bg-slate-100 text-slate-500 hover:text-slate-700'
-                      }`}
-                    >
-                      <FastForward className="w-3.5 h-3.5" />
-                      {fastPreview ? 'Hızlı test: Açık' : 'Hızlı test modu'}
-                    </button>
-
-                    {elapsedSeconds >= 30 && (
+                    {elapsedSeconds >= 60 && (
                       <button
                         type="button"
                         onClick={handleFinishEarly}

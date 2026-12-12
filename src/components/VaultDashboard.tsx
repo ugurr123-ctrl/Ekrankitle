@@ -346,7 +346,7 @@ export function VaultDashboard({
                     </div>
                     <p className="mt-2 font-bold text-xs text-[#17202E] truncate">{app.name}</p>
                     <p className="text-[11px] font-semibold text-slate-400 truncate">
-                      {isOpenNow ? 'Açık' : 'Kilitli'}
+                      {isOpenNow ? 'Molada' : 'Mola kapalı'}
                     </p>
                   </button>
                 );
