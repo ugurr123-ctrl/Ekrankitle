@@ -135,6 +135,7 @@ export default function App() {
       ...prev,
       lastEarnDate:day, streakDays:streak, bestStreakDays:Math.max(streak,prev.bestStreakDays),
       balanceSeconds: prev.balanceSeconds + earnedMinutes * 60,
+      completedTasksTotal: prev.completedTasksTotal + 1,
       tasks: prev.tasks.map((t) => (t.id === task.id ? { ...t, completedToday: true } : t)),
       weeklyStats: prev.weeklyStats.map((day, idx) =>
         idx === todayIdx
@@ -337,6 +338,7 @@ export default function App() {
         {activeTab === 'vault' && (
           <VaultDashboard
             state={state}
+            now={now}
             isUnlocked={isUnlocked}
             activeApp={activeUnlockedApp}
             onStartTask={startTask}
@@ -378,7 +380,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'progress' && <ProgressAnalytics state={state} />}
+        {activeTab === 'progress' && <ProgressAnalytics state={state} now={now} />}
 
         {activeTab === 'rules' && (
           <RulesSettings

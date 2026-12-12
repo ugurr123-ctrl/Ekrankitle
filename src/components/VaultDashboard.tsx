@@ -3,10 +3,12 @@ import { Check, Lock, Palette, Play, Plus, Unlock, X, Zap } from 'lucide-react';
 import { AppState, FocusTask, LockedApp, TaskCategory } from '../types/app';
 import { WorldScene } from './WorldScene';
 import { BatteryGauge, TaskIllustration } from './TaskIllustration';
+import { dailyBreakBudget } from '../data/vault';
 import { formatDurationClock, getEarnMultiplier } from '../data/defaults';
 
 interface VaultDashboardProps {
   state: AppState;
+  now: number;
   isUnlocked: boolean;
   activeApp: LockedApp | null;
   onStartTask: (task: FocusTask) => void;
@@ -19,6 +21,7 @@ interface VaultDashboardProps {
 
 export function VaultDashboard({
   state,
+  now,
   isUnlocked,
   activeApp,
   onStartTask,
@@ -36,6 +39,8 @@ export function VaultDashboard({
   const completedCount = todayTasks.filter((t) => t.completedToday).length;
   const lockedApps = state.lockedApps.filter((a) => a.locked);
   const multiplier = getEarnMultiplier(state.rules.earnRatio);
+  const budget = dailyBreakBudget(state, now);
+  const remaining = Math.max(0, Math.ceil(((state.unlockedUntil ?? now) - now)/1000));
   const isEmpty = state.balanceSeconds <= 0;
 
   const mascotMood = isEmpty ? 'sad' : isUnlocked ? 'excited' : 'happy';
@@ -86,7 +91,7 @@ export function VaultDashboard({
             <div className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-slate-400 truncate">
                 {isUnlocked
-                  ? `${activeApp?.name || 'Uygulama'} açık · Geri sayıyor`
+                  ? `${activeApp?.name || 'Uygulama'} molası · ${formatDurationClock(remaining)}`
                   : 'Pilinde'}
               </span>
               <p
@@ -99,9 +104,15 @@ export function VaultDashboard({
               <p className="text-xs text-slate-500 mt-0.5 truncate">
                 {state.rules.nightLockEnabled
                   ? `Gece kilidi: ${state.rules.nightLockStart} – ${state.rules.nightLockEnd}`
-                  : `Günlük hedef: ${state.profile.dailyLimitMin} dk`}
+                  : `Günlük mola sınırı: ${state.profile.dailyLimitMin} dk`}
               </p>
             </div>
+          </div>
+
+          <div className="flex flex-wrap justify-between gap-1.5 rounded-2xl bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600" aria-label="Bugünkü mola bütçesi">
+            <span>Bugün: {formatDurationClock(budget.used)} / {formatDurationClock(budget.limit)}</span>
+            <span>Yeni molaya: {formatDurationClock(budget.available)}</span>
+            {budget.reserved > 0 && <span className="w-full text-slate-500">Devam eden molaya ayrılan: {formatDurationClock(budget.reserved)}</span>}
           </div>
 
           {/* Primary Chunky Green "Pil kazan" + Circular Unlock/Lock Button */}
@@ -129,11 +140,12 @@ export function VaultDashboard({
               <button
                 type="button"
                 onClick={() => {
-                  const first = lockedApps[0] ?? state.lockedApps[0];
+                  const first = lockedApps[0];
                   if (first) onOpenAppShield(first);
+                  else onGoToRules();
                 }}
-                aria-label="Uygulamaları aç"
-                title="Uygulamaları aç"
+                aria-label={lockedApps.length ? 'Mola planla' : 'Mola uygulaması seç'}
+                title="Mola planı"
                 className={`w-14 h-14 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer ${
                   isEmpty
                     ? 'bg-[#B98693] text-white shadow-[0_4px_0_#926470]'
@@ -179,7 +191,7 @@ export function VaultDashboard({
             {todayTasks.map((task) => {
               const reward = Math.max(
                 1,
-                Math.round(
+                Math.floor(
                   (task.mode === 'reps' ? task.defaultReps || 15 : task.defaultDurationMin) *
                     multiplier
                 )
@@ -292,28 +304,28 @@ export function VaultDashboard({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="font-display text-lg font-extrabold text-[#17202E]">
-                Kilitli uygulamalar
+                Mola planındaki uygulamalar
               </h2>
               <p className="text-xs text-slate-500">
-                Kilit ekranını görmek veya süre harcamak için dokun
+                Bir uygulama seçerek mola süresi ayır
               </p>
             </div>
             <span className="text-xs font-bold text-[#F45D86] tabular-nums whitespace-nowrap shrink-0 pt-0.5">
-              {lockedApps.length} kilitli
+              {lockedApps.length} seçili
             </span>
           </div>
 
           {lockedApps.length === 0 ? (
             <div className="p-4 rounded-2xl bg-[#F8FAFC] text-center space-y-2">
               <p className="text-xs font-semibold text-slate-500">
-                Şu an kilitli uygulama yok.
+                Mola planında henüz uygulama yok.
               </p>
               <button
                 type="button"
                 onClick={onGoToRules}
                 className="h-9 px-4 rounded-xl bg-[#1C2634] text-white text-xs font-bold cursor-pointer"
               >
-                Uygulama kilitle
+                Uygulama seç
               </button>
             </div>
           ) : (

@@ -94,21 +94,21 @@ export function FocusSessionModal({
     : Math.min(1, elapsedSeconds / Math.max(1, totalTargetSeconds));
 
   const projectedReward = isRepMode
-    ? Math.max(1, Math.round(targetReps * multiplier))
-    : Math.max(1, Math.round(targetMin * multiplier));
+    ? Math.max(1, Math.floor(targetReps * multiplier))
+    : Math.max(1, Math.floor(targetMin * multiplier));
 
   const handleAddReps = (amount: number) => {
     const next = Math.min(targetReps, currentReps + amount);
     setCurrentReps(next);
     if (next >= targetReps) {
-      setCompletedMinutes(Math.max(1, Math.round(next * multiplier)));
+      setCompletedMinutes(Math.max(1, Math.floor(next * multiplier)));
     }
   };
 
   const handleFinishEarly = () => {
     if (isRepMode) {
       if (currentReps <= 0) return;
-      setCompletedMinutes(Math.max(1, Math.round(currentReps * multiplier)));
+      setCompletedMinutes(Math.max(1, Math.floor(currentReps * multiplier)));
     } else {
       if (elapsedSeconds < 60) return;
       const doneMin = Math.floor(elapsedSeconds / 60);
@@ -296,7 +296,7 @@ export function FocusSessionModal({
                       onClick={handleFinishEarly}
                       className="w-full h-11 rounded-xl bg-slate-100 text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer"
                     >
-                      Şimdi bitir (+{Math.max(1, Math.round(currentReps * multiplier))} dk al)
+                      Şimdi bitir (+{Math.max(1, Math.floor(currentReps * multiplier))} dk al)
                     </button>
                   )}
                 </div>

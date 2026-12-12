@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {beginBreak, breakOptions, dateKey, settleBreak} from '../src/data/vault.ts';
+import {beginBreak, breakOptions, dailyBreakBudget, dateKey, settleBreak} from '../src/data/vault.ts';
 import {createInitialState} from '../src/data/defaults.ts';
 const stamp=(h,m=0,sec=0,day=13)=>new Date(2026,11,day,h,m,sec).getTime();
 const setup=(time=stamp(12))=>{
@@ -48,4 +48,21 @@ test('rollover refreshes daily usage and tasks; breaks cannot cross midnight',()
  const next=settleBreak(active,stamp(0,1,0,14));
  assert.equal(next.balanceSeconds,780);assert.equal(next.spentTodaySeconds,0);
  assert.equal(next.tasks[0].completedToday,false);assert.equal(next.weeklyStats[new Date(now).getDay()].spentMin,2);
+});
+
+test('daily budget separates elapsed, reserved and free seconds without double counting',()=>{
+ const now=stamp(12),s=setup(now);s.profile.dailyLimitMin=10;
+ const a=beginBreak(s,now,s.lockedApps[0].id,5);
+ assert.deepEqual(dailyBreakBudget(a,now+120000),{limit:600,used:120,reserved:180,available:300});
+ const closed=settleBreak(a,now+120000,true);
+ assert.deepEqual(dailyBreakBudget(closed,now+120000),{limit:600,used:120,reserved:0,available:480});
+});
+test('missed day clears current streak without erasing record or completed task total',()=>{
+ const s=setup();
+ Object.assign(s,{lastEarnDate:s.usageDate,streakDays:3,bestStreakDays:6,completedTasksTotal:42});
+ assert.equal(settleBreak(s,stamp(12,0,0,14)).streakDays,3);
+ const late=settleBreak(s,stamp(12,0,0,15));
+ assert.equal(late.streakDays,0);
+ assert.equal(late.bestStreakDays,6);
+ assert.equal(late.completedTasksTotal,42);
 });

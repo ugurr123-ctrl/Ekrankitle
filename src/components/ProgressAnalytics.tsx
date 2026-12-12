@@ -5,11 +5,14 @@ import { formatCompactMinutes } from '../data/defaults';
 
 interface ProgressAnalyticsProps {
   state: AppState;
+  now: number;
 }
 
-export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
-  const todayIdx = new Date().getDay();
-  const [selectedIdx, setSelectedIdx] = useState<number>(todayIdx);
+export function ProgressAnalytics({ state, now }: ProgressAnalyticsProps) {
+  const todayIdx = new Date(now).getDay();
+  const [pickedDay, setPickedDay] = useState<number | null>(null);
+  const selectedIdx = pickedDay ?? todayIdx;
+  const orderedDays = Array.from({length: 7}, (_, offset) => (todayIdx + 1 + offset) % 7);
 
   const totalEarnedWeek = state.weeklyStats.reduce((s, d) => s + d.earnedMin, 0);
   const totalSpentWeek = state.weeklyStats.reduce((s, d) => s + d.spentMin, 0);
@@ -17,7 +20,6 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
     80,
     ...state.weeklyStats.map((d) => Math.max(d.earnedMin, d.spentMin))
   );
-  const completedTasksTotal = 85 + state.logs.filter((l) => l.type === 'earn').length;
   const selectedDay = state.weeklyStats[selectedIdx] ?? state.weeklyStats[0];
 
   return (
@@ -52,7 +54,7 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
             </div>
 
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-              {state.weeklyStats.map((day, i) => (
+              {orderedDays.map((i) => { const day = state.weeklyStats[i]; return (
                 <div key={day.dayKey} className="min-w-0 flex flex-col items-center gap-1.5">
                   <span className="text-[11px] font-bold text-slate-400">
                     {day.label.slice(0, 1)}
@@ -73,7 +75,7 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
                     )}
                   </div>
                 </div>
-              ))}
+              ); })}
             </div>
 
             <p className="text-xs font-semibold text-slate-400 text-center">
@@ -101,7 +103,7 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
               </div>
               <div className="min-w-0 w-full">
                 <p className="font-display font-extrabold text-base sm:text-lg text-[#17202E] tabular-nums leading-tight truncate">
-                  {completedTasksTotal}
+                  {state.completedTasksTotal}
                 </p>
                 <p className="text-xs font-semibold text-slate-400 truncate">yapılan görev</p>
               </div>
@@ -112,7 +114,7 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
         {/* Right: "Bu hafta" Vibrant Dual-Bar Chart */}
         <section className="lg:col-span-7 p-4 sm:p-6 rounded-[28px] bg-white shadow-[0_8px_24px_rgba(23,32,46,0.06)] border border-slate-100 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-xl font-extrabold text-[#17202E]">Bu hafta</h2>
+            <h2 className="font-display text-xl font-extrabold text-[#17202E]">Son 7 gün</h2>
             <div className="flex items-center gap-4 text-xs font-bold text-slate-500">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#16C653]" />
@@ -142,7 +144,8 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
 
           {/* Rounded Bar Columns */}
           <div className="h-56 grid grid-cols-7 gap-1 sm:gap-2.5 items-end pt-4 border-t border-slate-100">
-            {state.weeklyStats.map((day, idx) => {
+            {orderedDays.map((idx) => {
+              const day = state.weeklyStats[idx];
               const earnedH = day.earnedMin>0?Math.max(10, Math.round((day.earnedMin / maxVal) * 100)):0;
               const spentH = day.spentMin>0?Math.max(10, Math.round((day.spentMin / maxVal) * 100)):0;
               const active = idx === selectedIdx;
@@ -150,7 +153,8 @@ export function ProgressAnalytics({ state }: ProgressAnalyticsProps) {
                 <button
                   key={day.dayKey}
                   type="button"
-                  onClick={() => setSelectedIdx(idx)}
+                  onClick={() => setPickedDay(idx)}
+                  aria-pressed={active}
                   className={`min-w-0 h-full flex flex-col justify-end items-center gap-2 rounded-2xl p-1 sm:p-1.5 transition-colors cursor-pointer ${
                     active ? 'bg-slate-50' : 'hover:bg-slate-50/60'
                   }`}

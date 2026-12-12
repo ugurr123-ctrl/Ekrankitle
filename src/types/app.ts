@@ -100,6 +100,7 @@ export interface AppState {
   lastEarnDate?: string;
   streakDays: number;
   bestStreakDays: number;
+  completedTasksTotal: number;
   tasks: FocusTask[];
   lockedApps: LockedApp[];
   weeklyStats: DailyStat[];

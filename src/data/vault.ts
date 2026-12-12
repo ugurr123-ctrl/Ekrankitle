@@ -17,7 +17,10 @@ export function rollover(s:AppState, now:number):AppState {
   const clear=new Set<number>();
   if(!(diff>0&&diff<7)) for(let i=0;i<7;i++)clear.add(i);
   else for(let i=0;i<diff;i++)clear.add((d.getDay()-i+7)%7);
-  return {...s,usageDate:key,spentTodaySeconds:0,
+  const yesterday = new Date(d);
+  yesterday.setDate(yesterday.getDate()-1);
+  const streakIsCurrent = s.lastEarnDate === key || s.lastEarnDate === dateKey(yesterday);
+  return {...s,usageDate:key,spentTodaySeconds:0,streakDays:streakIsCurrent ? s.streakDays : 0,
     tasks:s.tasks.map(t=>({...t,completedToday:false})),
     lockedApps:s.lockedApps.map(a=>({...a,dailySpentMin:0,dailySpentSeconds:0})),
     weeklyStats:s.weeklyStats.map((r,i)=>clear.has(i)?{...r,earnedMin:0,spentMin:0,streakMet:false}:r)};
@@ -64,6 +67,15 @@ export function breakOptions(s:AppState, now:number, appId:string) {
   if(s.balanceSeconds<60)return block('Mola açmak için en az 1 dakika pil kazan.');
   return block('Bir sonraki kilit saatine bir dakikadan az kaldı.');
 }
+export function dailyBreakBudget(s: AppState, now: number) {
+  const current = settleBreak(s, now);
+  const used = finite(current.spentTodaySeconds);
+  const reserved = current.unlockedUntil === null ? 0 : Math.max(0, Math.round((current.unlockedUntil - (current.unlockStartedAt ?? current.unlockedUntil))/1000));
+  const runningUsed = reserved === 0 ? 0 : Math.min(reserved, Math.max(0, Math.floor((now - (current.unlockStartedAt ?? now))/1000)));
+  const limit = finite(current.profile.dailyLimitMin)*60;
+  return {limit, used: used+runningUsed, reserved: reserved-runningUsed, available: Math.max(0,limit-used-reserved)};
+}
+
 export function beginBreak(s:AppState,now:number,appId:string,minutes:number):AppState {
   const ready=settleBreak(s,now);
   if(!Number.isInteger(minutes)||minutes<1||minutes>breakOptions(ready,now,appId).maxMinutes)return ready;

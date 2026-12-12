@@ -53,7 +53,7 @@ export function RulesSettings({
           Kurallar
         </h1>
         <p className="text-sm text-slate-500 mt-1 font-medium">
-          Kilitli uygulamalarını, günlük limitini ve {getCharacterName(state.characterId)} dostunun
+          Mola planındaki uygulamalarını, günlük limitini ve {getCharacterName(state.characterId)} dostunun
           dünyasını yönet.
         </p>
       </div>
@@ -63,10 +63,10 @@ export function RulesSettings({
         <section className="lg:col-span-6 p-4 sm:p-6 rounded-[28px] bg-white shadow-[0_8px_24px_rgba(23,32,46,0.06)] border border-slate-100 space-y-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-xl font-extrabold text-[#17202E]">
-              Kilitli uygulamalar
+              Mola planındaki uygulamalar
             </h2>
             <span className="text-xs font-bold text-[#22B84A] tabular-nums whitespace-nowrap shrink-0">
-              {state.lockedApps.filter((a) => a.locked).length} kilitli
+              {state.lockedApps.filter((a) => a.locked).length} seçili
             </span>
           </div>
 
@@ -316,6 +316,7 @@ export function RulesSettings({
                     type="button"
                     role="switch"
                     aria-checked={state.rules.nightLockEnabled}
+                    aria-label="Gece kilidi"
                     onClick={() =>
                       onUpdateRules({ nightLockEnabled: !state.rules.nightLockEnabled })
                     }
@@ -367,6 +368,7 @@ export function RulesSettings({
                   type="button"
                   role="switch"
                   aria-checked={state.rules.strictMode}
+                  aria-label="Katı mod"
                   onClick={() => onUpdateRules({ strictMode: !state.rules.strictMode })}
                   className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
                     state.rules.strictMode ? 'bg-[#F45D86]' : 'bg-slate-200'

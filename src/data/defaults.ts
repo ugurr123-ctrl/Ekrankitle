@@ -384,6 +384,7 @@ export function createInitialState(): AppState {
     activeUnlockedAppId: null,
     streakDays: 0,
     bestStreakDays: 0,
+    completedTasksTotal: 0,
     tasks: INITIAL_TASKS.map(t=>({...t,completedToday:false})),
     lockedApps: INITIAL_APPS.map(a=>({...a,dailySpentMin:0,notificationsBlocked:0})),
     weeklyStats: INITIAL_WEEKLY_STATS.map(d=>({...d,earnedMin:0,spentMin:0,streakMet:false})),
@@ -420,6 +421,9 @@ export function loadPersistedState(): AppState {
           : base.weeklyStats,
       logs: Array.isArray(parsed.logs) ? parsed.logs.filter(l=>!l.id.startsWith('log-init-')) : base.logs,
     };
+    if (!Number.isSafeInteger(parsed.completedTasksTotal) || restored.completedTasksTotal < 0) {
+      restored.completedTasksTotal = restored.logs.filter((log) => log.type === 'earn').length;
+    }
     const oldSeed = !parsed.usageDate && (parsed.streakDays===13 || parsed.bestStreakDays===13);
     if(oldSeed){
       restored.streakDays=0;restored.bestStreakDays=0;
