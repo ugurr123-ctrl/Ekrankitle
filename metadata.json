@@ -1,0 +1,6 @@
+{
+  "name": "OdakKasa",
+  "description": "Dikkat dağıtan uygulamaları kilitleyen, gerçek görevlerle ekran süresi kazandıran kişisel zaman kasası ve odak yönetimi uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
