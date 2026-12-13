@@ -3,9 +3,13 @@ import { BatteryCharging, Check, Clock, Heart, Plus, Search, Trash2 } from 'luci
 import { EarnRatio, FocusTask, TaskArtId, TaskCategory, TaskMode } from '../types/app';
 import { formatCompactMinutes, getEarnMultiplier } from '../data/defaults';
 import { TaskIllustration } from './TaskIllustration';
+import { PuzzleRecharge } from './PuzzleRecharge';
 
 interface TasksLibraryProps {
   tasks: FocusTask[];
+  puzzleDay: string;
+  lastPuzzleDate?: string;
+  onPuzzleComplete: (day: string, answers: string[]) => void;
   balanceSeconds: number;
   earnRatio: EarnRatio;
   onStartTask: (task: FocusTask) => void;
@@ -33,6 +37,9 @@ const FILTER_TABS: { id: 'all' | 'favorites' | TaskCategory; label: string }[] =
 
 export function TasksLibrary({
   tasks,
+  puzzleDay,
+  lastPuzzleDate,
+  onPuzzleComplete,
   balanceSeconds,
   earnRatio,
   onStartTask,
@@ -94,7 +101,7 @@ export function TasksLibrary({
             Şarj et
           </h1>
           <p className="text-sm text-slate-500 mt-1 font-medium">
-            Gerçek bir şey yap. Her dakika bir dakika şarj.
+            Odaklanarak veya kısa bulmacalar çözerek pil kazan.
           </p>
         </div>
 
@@ -105,6 +112,8 @@ export function TasksLibrary({
           </span>
         </div>
       </div>
+
+      <PuzzleRecharge key={puzzleDay} day={puzzleDay} completed={lastPuzzleDate === puzzleDay} onComplete={onPuzzleComplete} />
 
       {/* Search + Add Custom Task Row */}
       <div className="flex flex-col sm:flex-row gap-3">
