@@ -98,6 +98,7 @@ export interface AppState {
   spentTodaySeconds?: number;
   activeUnlockedAppId: string | null;
   lastEarnDate?: string;
+  lastPuzzleDate?: string;
   streakDays: number;
   bestStreakDays: number;
   completedTasksTotal: number;

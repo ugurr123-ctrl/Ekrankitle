@@ -24,6 +24,7 @@ import { beginBreak, breakOptions, dateKey, settleBreak } from './data/vault';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { VaultDashboard } from './components/VaultDashboard';
 import { TasksLibrary } from './components/TasksLibrary';
+import { earnPuzzleReward } from './data/puzzle';
 import { ProgressAnalytics } from './components/ProgressAnalytics';
 import { RulesSettings } from './components/RulesSettings';
 import { FocusSessionModal } from './components/FocusSessionModal';
@@ -353,6 +354,13 @@ export default function App() {
         {activeTab === 'tasks' && (
           <TasksLibrary
             tasks={state.tasks}
+            puzzleDay={dateKey(new Date(now))}
+            lastPuzzleDate={state.lastPuzzleDate}
+            onPuzzleComplete={(day, answers) => {
+              const stamp = Date.now();
+              setNow(stamp);
+              setState(previous => earnPuzzleReward(previous, stamp, day, answers));
+            }}
             balanceSeconds={state.balanceSeconds}
             earnRatio={state.rules.earnRatio}
             onStartTask={startTask}
